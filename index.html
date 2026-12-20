@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SAJU FREE FIRE TOURNAMENT</title>
+<meta name="description" content="Free Fire Tournament. Solo, Duo ও Squad. সম্পূর্ণ ফ্রি রেজিস্ট্রেশন।">
+<style>
+:root{--r:#e50914;--k:#050505;--c:#141214;--l:#2b2226;--t:#f4f0f0;--m:#a39a9c}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(ellipse at top,#35030a,var(--k) 55%) fixed;color:var(--t);font:16px/1.5 system-ui,sans-serif;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 14px;background:#000c;border-bottom:2px solid var(--r);position:sticky;top:0;z-index:5}
+header b{font-size:1.1rem;letter-spacing:1px}header img{height:34px;vertical-align:middle;margin-right:8px}
+nav a{color:var(--t);text-decoration:none;margin-left:12px;font-size:.9rem}nav a:hover{color:var(--r)}
+main{max-width:900px;margin:auto;padding:14px}
+h2{margin:26px 0 10px;border-left:4px solid var(--r);padding-left:10px}
+.hero{min-height:200px;border-radius:6px;background:#1a0206 center/cover;display:flex;align-items:flex-end;border:1px solid var(--l)}
+.hero div{padding:20px;width:100%;background:linear-gradient(transparent,#000d)}
+.hero h1{font-size:clamp(1.6rem,6vw,2.8rem);line-height:1.1;text-shadow:0 0 18px var(--r)}
+.g{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.card{background:var(--c);border:1px solid var(--l);border-radius:4px;padding:14px}
+.card:hover{border-color:var(--r)}
+.tag{display:inline-block;padding:1px 8px;border-radius:2px;font-size:.75rem;background:var(--l)}
+.live{background:var(--r)}.ended{color:var(--m)}
+input,select,textarea,button{font:inherit;width:100%;padding:10px;margin:4px 0;background:#0c0a0b;color:var(--t);border:1px solid var(--l);border-radius:3px}
+button{background:var(--r);border:0;font-weight:700;cursor:pointer;width:auto;padding:9px 16px}
+button.s{background:var(--l);padding:6px 10px;font-size:.85rem;margin-right:4px}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #fff}
+.m{color:var(--m);font-size:.9rem}.hp{position:absolute;left:-9999px}
+.ok{color:#5ee08a}.er{color:#ff6b6b}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.tabs button{background:var(--l)}.tabs .on{background:var(--r)}
+pre{white-space:pre-wrap;font:inherit}
+#reg{position:fixed;inset:0;background:#000d;overflow:auto;padding:14px;display:none;z-index:9}
+#reg>div{max-width:480px;margin:auto}
+footer{text-align:center;color:var(--m);padding:30px 10px;font-size:.85rem}
+</style></head><body>
+<header><div><span id="lg"></span><b id="nm">SAJU FREE FIRE TOURNAMENT</b></div>
+<nav><a href="#">হোম</a><a href="#winners">বিজয়ী</a><a href="#mine">আমার রেজিস্ট্রেশন</a><a href="#contact">যোগাযোগ</a></nav></header>
+<main id="app"></main>
+<div id="reg"><div class="card" id="regbox"></div></div>
+<footer>© SAJU FREE FIRE TOURNAMENT · সম্পূর্ণ ফ্রি, কোনো লেনদেন নেই · <a href="#admin" style="color:var(--m)">Admin</a></footer>
+
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,sendPasswordResetEmail}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,collection,doc,getDoc,getDocs,addDoc,setDoc,updateDoc,deleteDoc,query,orderBy,where,writeBatch}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ====== আপনাকে শুধু এই দুটো অংশ বদলাতে হবে ====== */
+const FB={apiKey:"AIzaSyAofwP8s6oZvscytEIHBWKJWqKZofmIgVM",authDomain:"saju-free-fire-tournament.firebaseapp.com",projectId:"saju-free-fire-tournament",appId:"1:350205516314:web:d07911a0e96cb015250fa3"};
+const 
+ ADMIN_UID=
+  "vNsLxfjwlDYTKXEKIosB7XJmWzn1";
+/* ================================================= */
+
+const app=initializeApp(FB),auth=getAuth(app),db=getFirestore(app);
+const $=s=>document.querySelector(s),A=$("#app");
+const e=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const col=n=>collection(db,n);
+const rows=async(n,o)=>(await getDocs(o?query(col(n),o):col(n))).docs.map(d=>({id:d.id,...d.data()}));
+const fail=x=>`<p class="er">ডেটা লোড হয়নি। ইন্টারনেট ও Firebase সেটআপ চেক করুন।</p>`;
+const val=id=>($("#"+id)||{}).value?.trim()||"";
+let S={};
+
+async function settings(){try{const d=await getDoc(doc(db,"settings","site"));S=d.exists()?d.data():{}}catch{S={}}
+ if(S.name)$("#nm").textContent=S.name;if(S.logo)$("#lg").innerHTML=`<img src="${e(S.logo)}" alt="">`}
+
+const route=()=>{const h=location.hash.slice(1);scrollTo(0,0);({winners:winners,mine:mine,contact:contact,admin:admin}[h]||home)()};
+addEventListener("hashchange",route);
+
+/* ---------- PUBLIC ---------- */
+async function home(){
+ A.innerHTML=`<div class="hero" style="${S.banner?`background-image:url('${e(S.banner)}')`:""}"><div><h1>${e(S.name||"SAJU FREE FIRE TOURNAMENT")}</h1><p class="m">Solo · Duo · Squad — রেজিস্ট্রেশন সম্পূর্ণ ফ্রি</p></div></div><h2>টুর্নামেন্ট</h2><div class="g" id="tl">লোড হচ্ছে…</div>`;
+ try{const t=(await rows("tournaments")).filter(x=>x.status!=="ended").sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+ $("#tl").innerHTML=t.length?t.map(x=>`<div class="card"><span class="tag ${x.status==="live"?"live":""}">${x.status==="live"?"LIVE":"আসন্ন"}</span> <span class="tag">${e(x.mode)}</span><h3>${e(x.title)}</h3><p class="m">তারিখ: ${e(x.date)}<br>Entry: ${e(x.fee||"Free")} · Prize: ${e(x.prize)}</p><details><summary class="m">নিয়ম</summary><pre class="m">${e(x.rules)}</pre></details><br><button data-r="${x.id}">রেজিস্ট্রেশন করুন</button></div>`).join(""):`<p class="m">এখন কোনো টুর্নামেন্ট নেই। শীঘ্রই আসছে।</p>`;
+ document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>regForm(t.find(x=>x.id===b.dataset.r)))}catch{$("#tl").innerHTML=fail()}}
+
+function regForm(t){
+ const sq=t.mode!=="solo";
+ $("#regbox").innerHTML=`<h3>${e(t.title)} (${e(t.mode)})</h3><input id="f_n" placeholder="আপনার নাম" maxlength="60"><input id="f_u" placeholder="Free Fire UID" maxlength="20" inputmode="numeric"><input id="f_i" placeholder="Free Fire In-game নাম" maxlength="40"><input id="f_p" placeholder="ফোন / WhatsApp নম্বর" maxlength="20" inputmode="tel">${sq?`<input id="f_t" placeholder="টিমের নাম" maxlength="40"><textarea id="f_m" rows="3" maxlength="300" placeholder="টিম মেম্বারদের নাম ও UID"></textarea>`:""}<input class="hp" id="f_h" tabindex="-1" autocomplete="off"><p id="rm"></p><button id="rs">জমা দিন</button> <button class="s" id="rc">বন্ধ</button>`;
+ $("#reg").style.display="block";$("#rc").onclick=()=>$("#reg").style.display="none";
+ $("#rs").onclick=async()=>{const m=$("#rm");
+  if(val("f_h"))return;
+  if(Date.now()-(+localStorage.lastReg||0)<30000){m.className="er";m.textContent="কিছুক্ষণ পর আবার চেষ্টা করুন।";return}
+  const d={tid:t.id,mode:t.mode,name:val("f_n"),ffuid:val("f_u"),ign:val("f_i"),phone:val("f_p"),team:sq?val("f_t"):"",members:sq?val("f_m"):"",status:"pending",createdAt:Date.now()};
+  if(!d.name||!/^\d{5,20}$/.test(d.ffuid)||!d.ign||!/^[+\d\s-]{6,20}$/.test(d.phone)){m.className="er";m.textContent="সব তথ্য সঠিকভাবে দিন (UID শুধু সংখ্যা)।";return}
+  try{const id=crypto.randomUUID().replace(/-/g,"");await setDoc(doc(db,"registrations",id),d);
+   localStorage.lastReg=Date.now();const l=JSON.parse(localStorage.myregs||"[]");l.push(id);localStorage.myregs=JSON.stringify(l);
+   m.className="ok";m.textContent="রেজিস্ট্রেশন জমা হয়েছে! 'আমার রেজিস্ট্রেশন' পেজে অবস্থা দেখুন।"}
+  catch{m.className="er";m.textContent="জমা হয়নি। পরে আবার চেষ্টা করুন।"}}}
+
+async function mine(){
+ A.innerHTML=`<h2>আমার রেজিস্ট্রেশন</h2><p class="m">এই ফোন থেকে করা রেজিস্ট্রেশনগুলো দেখাচ্ছে। Approve হলে Room ID এখানে আসবে।</p><div id="ml"></div>`;
+ const l=JSON.parse(localStorage.myregs||"[]");if(!l.length){$("#ml").innerHTML=`<p class="m">কোনো রেজিস্ট্রেশন নেই।</p>`;return}
+ const out=[];for(const id of l){try{const d=await getDoc(doc(db,"registrations",id));if(d.exists()){const x=d.data();
+  out.push(`<div class="card"><b>${e(x.ign)}</b> (${e(x.mode)}) — ${x.status==="approved"?'<span class="ok">Approved</span>':x.status==="rejected"?'<span class="er">Rejected</span>':"অপেক্ষমাণ"}${x.status==="approved"&&x.roomId?`<p>Room ID: <b>${e(x.roomId)}</b><br>Password: <b>${e(x.roomPass)}</b></p>`:""}</div>`)}}catch{}}
+ $("#ml").innerHTML=out.join("")||fail()}
+
+async function winners(){
+ A.innerHTML=`<h2>বিজয়ী তালিকা ও ইতিহাস</h2><div id="wl">লোড হচ্ছে…</div>`;
+ try{const t=(await rows("tournaments")).filter(x=>x.status==="ended").sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+ $("#wl").innerHTML=t.length?t.map(x=>`<div class="card ended"><b style="color:var(--t)">${e(x.title)}</b> · ${e(x.date)}<pre style="color:var(--t)">🏆 ${e(x.winners||"শীঘ্রই ঘোষণা")}</pre></div>`).join(""):`<p class="m">এখনো কোনো শেষ হওয়া টুর্নামেন্ট নেই।</p>`}catch{$("#wl").innerHTML=fail()}}
+
+function contact(){
+ const L=[["WhatsApp",S.whatsapp?"https://wa.me/"+S.whatsapp.replace(/\D/g,""):""],["Facebook",S.facebook],["Messenger",S.messenger],["Telegram",S.telegram],["TikTok",S.tiktok],["Email",S.email?"mailto:"+S.email:""]].filter(x=>x[1]);
+ A.innerHTML=`<h2>যোগাযোগ</h2><p>${L.map(x=>`<a style="color:var(--r)" rel="noopener" target="_blank" href="${e(x[1])}">${x[0]}</a>`).join(" · ")||'<span class="m">লিংক শীঘ্রই যোগ হবে।</span>'}</p><div class="card" style="margin-top:12px"><input id="c_n" placeholder="আপনার নাম" maxlength="60"><input id="c_c" placeholder="ফোন বা ইমেইল (উত্তর পাওয়ার জন্য)" maxlength="80"><textarea id="c_t" rows="4" maxlength="1000" placeholder="আপনার বার্তা"></textarea><input class="hp" id="c_h" tabindex="-1" autocomplete="off"><p id="cm"></p><button id="cs">বার্তা পাঠান</button></div>`;
+ $("#cs").onclick=async()=>{const m=$("#cm");if(val("c_h"))return;
+  if(Date.now()-(+localStorage.lastMsg||0)<30000){m.className="er";m.textContent="কিছুক্ষণ পর আবার পাঠান।";return}
+  const d={name:val("c_n"),contact:val("c_c"),text:val("c_t"),reply:"",createdAt:Date.now()};
+  if(!d.name||!d.contact||d.text.length<3){m.className="er";m.textContent="সব ঘর পূরণ করুন।";return}
+  try{await addDoc(col("messages"),d);localStorage.lastMsg=Date.now();m.className="ok";m.textContent="বার্তা পাঠানো হয়েছে।";$("#c_t").value=""}catch{m.className="er";m.textContent="পাঠানো যায়নি। পরে চেষ্টা করুন।"}}}
+
+/* ---------- ADMIN ---------- */
+const isAdmin=()=>auth.currentUser&&auth.currentUser.uid===ADMIN_UID;
+onAuthStateChanged(auth,()=>{if(location.hash==="#admin")admin()});
+
+function admin(){
+ if(!isAdmin()){
+  const lock=+localStorage.lockUntil||0;
+  A.innerHTML=`<h2>Admin Login</h2><div class="card"><input id="a_e" type="email" placeholder="Email" autocomplete="username"><input id="a_p" type="password" placeholder="Password" autocomplete="current-password"><p id="am"></p><button id="al">Login</button> <button class="s" id="af">Password ভুলে গেছেন?</button></div>`;
+  $("#al").onclick=async()=>{const m=$("#am");
+   if(Date.now()<(+localStorage.lockUntil||0)){m.className="er";m.textContent="অনেকবার ভুল হয়েছে। ৫ মিনিট পর চেষ্টা করুন।";return}
+   try{const u=await signInWithEmailAndPassword(auth,val("a_e"),$("#a_p").value);localStorage.fails=0;
+    if(u.user.uid!==ADMIN_UID){await signOut(auth);m.className="er";m.textContent="আপনি Admin নন।"}}
+   catch{const f=(+localStorage.fails||0)+1;localStorage.fails=f;if(f>=5){localStorage.lockUntil=Date.now()+3e5;localStorage.fails=0}
+    m.className="er";m.textContent="Email বা Password ভুল।"}};
+  $("#af").onclick=async()=>{const m=$("#am");try{await sendPasswordResetEmail(auth,val("a_e"));}catch{}m.className="ok";m.textContent="ইমেইল সঠিক হলে Reset লিংক পাঠানো হয়েছে।"};
+  return}
+ A.innerHTML=`<h2>Admin Dashboard</h2><div id="st" class="m"></div><div class="tabs">${["tournaments:টুর্নামেন্ট","regs:রেজিস্ট্রেশন","msgs:বার্তা","set:সেটিংস","bak:ব্যাকআপ"].map(x=>`<button data-t="${x.split(":")[0]}">${x.split(":")[1]}</button>`).join("")}<button class="s" id="lo">Logout</button></div><div id="tb"></div>`;
+ $("#lo").onclick=()=>signOut(auth).then(()=>{location.hash="";});
+ const T={tournaments:aT,regs:aR,msgs:aM,set:aS,bak:aB};
+ document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-t]").forEach(x=>x.classList.remove("on"));b.classList.add("on");T[b.dataset.t]()});
+ rows("registrations").then(r=>$("#st").textContent=`মোট রেজিস্ট্রেশন: ${r.length} · Approved: ${r.filter(x=>x.status==="approved").length} · অপেক্ষমাণ: ${r.filter(x=>x.status==="pending").length} · Solo ${r.filter(x=>x.mode==="solo").length} / Duo ${r.filter(x=>x.mode==="duo").length} / Squad ${r.filter(x=>x.mode==="squad").length}`).catch(()=>{});
+ T.tournaments();$("[data-t=tournaments]").classList.add("on")}
+
+const F=["title:নাম","date:তারিখ ও সময় (যেমন 25 Dec 2026, 8:00 PM)","fee:Entry Fee (Free)","prize:Prize Pool","rules:নিয়ম","winners:বিজয়ী (শেষ হলে)","roomId:Room ID","roomPass:Room Password"];
+async function aT(){
+ const t=await rows("tournaments");
+ $("#tb").innerHTML=`<div class="card"><h3 id="th">নতুন টুর্নামেন্ট</h3><input type="hidden" id="t_id"><select id="t_mode"><option>solo</option><option>duo</option><option>squad</option></select><select id="t_status"><option value="upcoming">Upcoming</option><option value="live">Live</option><option value="ended">Ended</option></select>${F.map(x=>{const[k,l]=x.split(":");return k==="rules"||k==="winners"?`<textarea id="t_${k}" rows="3" placeholder="${l}"></textarea>`:`<input id="t_${k}" placeholder="${l}">`}).join("")}<p id="tm"></p><button id="ts">সেভ</button></div><br>`+t.map(x=>`<div class="card" style="margin-bottom:8px"><b>${e(x.title)}</b> <span class="tag">${e(x.mode)}</span> <span class="tag">${e(x.status)}</span><br><button class="s" data-e="${x.id}">Edit</button><button class="s" data-p="${x.id}">Room পাঠান</button><button class="s" data-d="${x.id}">Delete</button></div>`).join("");
+ $("#ts").onclick=async()=>{const id=val("t_id")||crypto.randomUUID().replace(/-/g,"").slice(0,16);
+  const d={mode:$("#t_mode").value,status:$("#t_status").value};F.slice(0,6).forEach(x=>{const k=x.split(":")[0];d[k]=val("t_"+k)});
+  try{await setDoc(doc(db,"tournaments",id),d);await setDoc(doc(db,"secrets",id),{roomId:val("t_roomId"),roomPass:val("t_roomPass")});aT()}catch{$("#tm").className="er";$("#tm").textContent="সেভ হয়নি (Rules/Login চেক করুন)।"}};
+ document.querySelectorAll("[data-e]").forEach(b=>b.onclick=async()=>{const x=t.find(y=>y.id===b.dataset.e),s=(await getDoc(doc(db,"secrets",x.id))).data()||{};
+  $("#th").textContent="Edit";$("#t_id").value=x.id;$("#t_mode").value=x.mode;$("#t_status").value=x.status;F.slice(0,6).forEach(f=>{const k=f.split(":")[0];$("#t_"+k).value=x[k]||""});$("#t_roomId").value=s.roomId||"";$("#t_roomPass").value=s.roomPass||"";scrollTo(0,0)});
+ document.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(confirm("Delete করবেন?")){await deleteDoc(doc(db,"tournaments",b.dataset.d));await deleteDoc(doc(db,"secrets",b.dataset.d));aT()}});
+ document.querySelectorAll("[data-p]").forEach(b=>b.onclick=async()=>{const s=(await getDoc(doc(db,"secrets",b.dataset.p))).data()||{};const r=(await rows("registrations")).filter(x=>x.tid===b.dataset.p&&x.status==="approved");
+  const w=writeBatch(db);r.forEach(x=>w.update(doc(db,"registrations",x.id),{roomId:s.roomId||"",roomPass:s.roomPass||""}));await w.commit();alert(r.length+" জন Approved প্লেয়ারকে Room তথ্য পাঠানো হয়েছে।")})}
+
+async function aR(){
+ const [r,t]=await Promise.all([rows("registrations",orderBy("createdAt","desc")),rows("tournaments")]),tn=id=>(t.find(x=>x.id===id)||{}).title||"?";
+ $("#tb").innerHTML=r.map(x=>`<div class="card" style="margin-bottom:8px"><b>${e(x.ign)}</b> · UID ${e(x.ffuid)} · ${e(x.mode)} · <span class="tag">${e(x.status)}</span><p class="m">${e(tn(x.tid))}<br>${e(x.name)} · ${e(x.phone)}${x.team?`<br>Team: ${e(x.team)} — ${e(x.members)}`:""}</p><button class="s" data-a="${x.id}|${x.tid}">Approve</button><button class="s" data-x="${x.id}">Reject</button><button class="s" data-z="${x.id}">Delete</button></div>`).join("")||`<p class="m">কোনো রেজিস্ট্রেশন নেই।</p>`;
+ document.querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{const[id,tid]=b.dataset.a.split("|"),s=(await getDoc(doc(db,"secrets",tid))).data()||{};await updateDoc(doc(db,"registrations",id),{status:"approved",roomId:s.roomId||"",roomPass:s.roomPass||""});aR()});
+ document.querySelectorAll("[data-x]").forEach(b=>b.onclick=async()=>{await updateDoc(doc(db,"registrations",b.dataset.x),{status:"rejected",roomId:"",roomPass:""});aR()});
+ document.querySelectorAll("[data-z]").forEach(b=>b.onclick=async()=>{if(confirm("Delete করবেন?")){await deleteDoc(doc(db,"registrations",b.dataset.z));aR()}})}
+
+async function aM(){
+ const m=await rows("messages",orderBy("createdAt","desc"));
+ $("#tb").innerHTML=m.map(x=>{const c=x.contact||"",lk=c.includes("@")?`mailto:${c}`:`https://wa.me/${c.replace(/\D/g,"")}`;
+  return`<div class="card" style="margin-bottom:8px"><b>${e(x.name)}</b> · <span class="m">${e(c)}</span><pre>${e(x.text)}</pre>${x.reply?`<p class="ok">উত্তর: ${e(x.reply)}</p>`:""}<textarea id="r_${x.id}" rows="2" placeholder="উত্তর লিখুন">${e(x.reply)}</textarea><button class="s" data-s="${x.id}">উত্তর সেভ</button><a class="s" style="color:var(--t)" target="_blank" rel="noopener" href="${e(lk)}">পাঠান</a><button class="s" data-k="${x.id}">Delete</button></div>`}).join("")||`<p class="m">কোনো বার্তা নেই।</p>`;
+ document.querySelectorAll("[data-s]").forEach(b=>b.onclick=async()=>{await updateDoc(doc(db,"messages",b.dataset.s),{reply:$("#r_"+b.dataset.s).value.trim()});aM()});
+ document.querySelectorAll("[data-k]").forEach(b=>b.onclick=async()=>{if(confirm("Delete করবেন?")){await deleteDoc(doc(db,"messages",b.dataset.k));aM()}})}
+
+function aS(){
+ const K=["name:ওয়েবসাইটের নাম","logo:Logo ছবির লিংক","banner:Banner ছবির লিংক","whatsapp:WhatsApp নম্বর (দেশের কোডসহ, যেমন 8801XXXXXXXXX)","facebook:Facebook লিংক","messenger:Messenger লিংক","telegram:Telegram লিংক","tiktok:TikTok লিংক","email:ইমেইল"];
+ $("#tb").innerHTML=`<div class="card">${K.map(x=>{const[k,l]=x.split(":");return`<input id="s_${k}" placeholder="${l}" value="${e(S[k]||"")}">`}).join("")}<p id="sm"></p><button id="ss">সেভ</button></div>`;
+ $("#ss").onclick=async()=>{const d={};K.forEach(x=>{const k=x.split(":")[0];d[k]=val("s_"+k)});try{await setDoc(doc(db,"settings","site"),d);S=d;$("#sm").className="ok";$("#sm").textContent="সেভ হয়েছে।"}catch{$("#sm").className="er";$("#sm").textContent="সেভ হয়নি।"}}}
+
+const COLS=["settings","tournaments","secrets","registrations","messages"];
+function aB(){
+ $("#tb").innerHTML=`<div class="card"><p class="m">সব ডেটার কপি ফোনে ডাউনলোড হবে। ভুলে মুছে গেলে সেই ফাইল দিয়ে Restore করুন। নিয়মিত ব্যাকআপ নিন।</p><button id="bd">Backup ডাউনলোড</button><hr style="border-color:var(--l);margin:14px 0"><input type="file" id="bf" accept=".json"><button id="br">Restore করুন</button><p id="bm"></p></div>`;
+ $("#bd").onclick=async()=>{const o={};for(const c of COLS)o[c]=await rows(c);const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download="saju-backup-"+new Date().toISOString().slice(0,10)+".json";a.click()};
+ $("#br").onclick=async()=>{const f=$("#bf").files[0];if(!f||!confirm("Restore করলে একই ID-র ডেটা বদলে যাবে। নিশ্চিত?"))return;
+  try{const o=JSON.parse(await f.text());for(const c of COLS)for(let i=0;i<(o[c]||[]).length;i+=400){const w=writeBatch(db);o[c].slice(i,i+400).forEach(({id,...d})=>w.set(doc(db,c,id),d));await w.commit()}$("#bm").className="ok";$("#bm").textContent="Restore সম্পন্ন।"}catch{$("#bm").className="er";$("#bm").textContent="Restore ব্যর্থ। ফাইল চেক করুন।"}}}
+
+settings().then(route);
+</script></body></html>
